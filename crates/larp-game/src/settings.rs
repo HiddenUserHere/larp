@@ -192,6 +192,26 @@ const SWITCH: &[Choice] = &[c("off", 0.0), c("on", 1.0)];
 /// The title's quality levels (its enum table 0x146D70D18 also has
 /// Custom 4 and Special 5, which are not offered).
 const QUALITY: &[Choice] = &[c("low", 0.0), c("medium", 1.0), c("high", 2.0), c("ultra", 3.0)];
+/// Three quality levels, for a field whose reader takes 2 at most.
+const QUALITY3: &[Choice] = &[c("low", 0.0), c("medium", 1.0), c("high", 2.0)];
+
+/// Options that start at a choice of ours rather than the title's own:
+/// written so into a new settings file, and used when a file does not
+/// name the key. `default` in the file (or the menu) still gives the
+/// title's own value.
+pub const PRESETS: &[(&str, &str)] = &[
+    ("ambient_map_quality", "low"),
+    ("hair_strand_quality", "low"),
+    ("particle_profile", "low"),
+    ("terrain_virtual_texture_quality", "low"),
+    ("volumetrics_scattering_quality", "low"),
+];
+
+/// The choice an option starts at when the file does not name it, if it
+/// is one of [`PRESETS`].
+pub fn preset(key: &str) -> Option<&'static str> {
+    PRESETS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+}
 
 const fn field(at: usize, kind: Kind) -> Target {
     Target::Field { at, kind }
@@ -556,10 +576,14 @@ pub const SETTINGS: &[Setting] = &[
         when: When::Reset,
         env: None,
     },
+    // 0x494: the system apply stores it for `ambient_map` (its record table 0x1487674B0: sizes 16/32/64/64, samples 8/12/24/32).
+    untested("ambient_map_quality", "Ambient map quality", "Quality of the sky's ambient light map.", 0x494, Kind::I32, QUALITY, When::Reset),
     untested("desired_fps", "Desired frame rate", "A frame rate the title keeps beside the cap; no reader of it was found.", 0x49c, Kind::U32, &[c("30", 30.0), c("40", 40.0), c("60", 60.0)], When::Now),
     untested("directional_shadow_quality", "Sun shadow quality", "Quality of the sun's shadows.", 0x4a0, Kind::I32, QUALITY, When::Reset),
     untested("global_illumination_quality", "Global illumination quality", "Quality of the global illumination.", 0x4a8, Kind::I32, QUALITY, When::Reset),
     untested("graphics_quality_preset", "Graphics quality preset", "The title's graphics preset number; no reader of it was found.", 0x4ac, Kind::F32, &[c("0", 0.0), c("1", 1.0), c("2", 2.0), c("3", 3.0)], When::Now),
+    // 0x4B0: the strand hair system's budgets, detail bias -1/0/1/1.25 and an ultra-only part (0x1459D8FC0).
+    untested("hair_strand_quality", "Strand hair quality", "Detail and budget of hair drawn as strands.", 0x4b0, Kind::I32, QUALITY, When::Reset),
     untested("lighting_quality", "Lighting quality", "Quality of the lighting.", 0x4b4, Kind::I32, QUALITY, When::Now),
     untested("local_shadow_quality", "Local shadow quality", "Quality of the shadows of local lights.", 0x4b8, Kind::I32, QUALITY, When::Reset),
     untested("mirror_quality", "Mirror quality", "Quality of mirror reflections.", 0x4bc, Kind::I32, QUALITY, When::Reset),
@@ -600,6 +624,8 @@ pub const SETTINGS: &[Setting] = &[
     untested("texture_upgrades_a_frame", "Texture upgrades a frame", "Texture detail upgrades the streamer makes a frame at most.", 0x560, Kind::I32, &[c("1", 1.0), c("2", 2.0), c("5", 5.0), c("10", 10.0), c("20", 20.0), c("40", 40.0)], When::Now),
     untested("texture_streaming_quality", "Texture streaming quality", "Quality of texture streaming.", 0x564, Kind::I32, QUALITY, When::Now),
     untested("lens_flares_screen_res_div_exponent", "Lens flare resolution shift", "Resolution of lens flares, as a power-of-two division of the screen.", 0x568, Kind::I32, &[c("0", 0.0), c("1", 1.0), c("2", 2.0), c("3", 3.0), c("4", 4.0)], When::Now),
+    // 0x578: given with particle_quality to the particle system (0x145A82130); it picks the profile the particle prerender reads.
+    untested("particle_profile", "Particle profile", "Particle profile, beside the particle quality.", 0x578, Kind::I32, QUALITY, When::Now),
     untested("people_texture_limit", "People texture limit", "Highest texture quality of people.", 0x57c, Kind::I32, QUALITY, When::Now),
     untested("people_props_texture_limit", "People props texture limit", "Highest texture quality of people's props.", 0x580, Kind::I32, QUALITY, When::Now),
     untested("pom_quality", "Parallax occlusion quality", "Quality of parallax occlusion mapping.", 0x584, Kind::I32, QUALITY, When::Now),
@@ -615,6 +641,8 @@ pub const SETTINGS: &[Setting] = &[
     untested("shadow_soft_shadows", "Soft shadows", "Soft shadows.", 0x5ac, Kind::I32, QUALITY, When::Reset),
     untested("sharpen_intensity", "Sharpening strength (adv.)", "A second sharpening strength, of the advanced part; no reader of it was found.", 0x5b4, Kind::F32, &[c("0", 0.0), c("0.25", 0.25), c("0.5", 0.5), c("0.75", 0.75), c("1", 1.0), c("1.25", 1.25), c("1.5", 1.5), c("2", 2.0)], When::Now),
     untested("ssro_sample_count", "Screen-space samples", "Samples of the screen-space reflection and occlusion.", 0x5b8, Kind::I32, &[c("1", 1.0), c("2", 2.0), c("4", 4.0), c("8", 8.0)], When::Now),
+    // 0x5BC: the terrain virtual texture's record (0x1484DB710, three: grids 16, 22, 32); its reader keeps it at 2 at most.
+    untested("terrain_virtual_texture_quality", "Terrain texture quality", "Quality of the terrain's virtual texture.", 0x5bc, Kind::I32, QUALITY3, When::Reset),
     untested("transfer_queues_enabled", "Transfer queues", "Lets the title use its transfer queues.", 0x5c4, Kind::Bool, SWITCH, When::Now),
     untested("tree_quality", "Tree quality", "Quality of trees.", 0x5c8, Kind::I32, QUALITY, When::Now),
     untested("tree_tessellation_enabled", "Tree tessellation", "Tessellation of trees.", 0x5cc, Kind::Bool, SWITCH, When::Now),
@@ -623,6 +651,8 @@ pub const SETTINGS: &[Setting] = &[
     untested("vehicle_texture_limit", "Vehicle texture limit", "Highest texture quality of vehicles.", 0x5d8, Kind::I32, QUALITY, When::Now),
     untested("vehicle_hd_count", "High-detail vehicles", "Vehicles in high detail at once.", 0x5dc, Kind::I32, &[c("0", 0.0), c("1", 1.0), c("2", 2.0), c("3", 3.0), c("4", 4.0), c("6", 6.0), c("8", 8.0)], When::Now),
     untested("volumetrics_lighting_quality", "Volumetric lighting quality", "Quality of the lighting of volumetric effects.", 0x5e0, Kind::I32, QUALITY, When::Reset),
+    // 0x5E4: the scattering system's second record (0x148420C40), beside volumetrics_lighting_quality.
+    untested("volumetrics_scattering_quality", "Volumetric scattering quality", "Quality of the volumetric light scattering (fog, haze).", 0x5e4, Kind::I32, QUALITY, When::Reset),
     untested("volumetrics_raymarch_resolution_unclamped", "Volumetric full resolution", "Ray marching of volumetric effects at an unclamped resolution.", 0x5e8, Kind::Bool, SWITCH, When::Reset),
     untested("water_lighting_quality", "Water lighting quality", "Quality of the lighting of water.", 0x5ec, Kind::I32, QUALITY, When::Reset),
     untested("water_reflection_res_x", "Water reflection width", "Width of the water reflection.", 0x5f0, Kind::I32, &[c("256", 256.0), c("512", 512.0), c("1024", 1024.0), c("2048", 2048.0)], When::Now),
@@ -663,6 +693,50 @@ mod renamed_tests {
                 .collect();
             let tail = tail.trim_matches('_');
             assert_eq!(s.key, format!("texture_distance_{tail}"), "{}", s.label);
+        }
+    }
+}
+
+#[cfg(test)]
+mod preset_tests {
+    use super::{Kind, PRESETS, SETTINGS, Target, preset};
+
+    #[test]
+    fn every_preset_names_an_option_and_one_of_its_choices() {
+        for &(key, value) in PRESETS {
+            let s = SETTINGS.iter().find(|s| s.key == key).unwrap_or_else(|| panic!("{key} is no option"));
+            assert!(s.choices.iter().any(|c| c.text == value), "{key}: {value} is not a choice");
+            assert_eq!(preset(key), Some(value));
+        }
+        assert_eq!(preset("directional_shadow_quality"), None);
+    }
+
+    #[test]
+    fn the_added_fields_lie_where_the_system_apply_reads_them() {
+        // Offsets read in the title's system apply (block + 0x450 + its displacement).
+        for (key, at, highest) in [
+            ("ambient_map_quality", 0x494, 3.0),
+            ("hair_strand_quality", 0x4b0, 3.0),
+            ("particle_profile", 0x578, 3.0),
+            ("terrain_virtual_texture_quality", 0x5bc, 2.0),
+            ("volumetrics_scattering_quality", 0x5e4, 3.0),
+        ] {
+            let s = SETTINGS.iter().find(|s| s.key == key).unwrap();
+            assert_eq!(s.target, Target::Field { at, kind: Kind::I32 }, "{key}");
+            assert_eq!(s.choices.first().map(|c| c.value), Some(0.0), "{key}");
+            assert_eq!(s.choices.last().map(|c| c.value), Some(highest), "{key}");
+        }
+    }
+
+    #[test]
+    fn no_two_options_share_a_field() {
+        let mut seen = std::collections::HashMap::new();
+        for s in SETTINGS {
+            if let Target::Field { at, .. } = s.target
+                && let Some(other) = seen.insert(at, s.key)
+            {
+                panic!("{} and {other} both at {at:#x}", s.key);
+            }
         }
     }
 }

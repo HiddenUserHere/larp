@@ -196,6 +196,17 @@ fn output_size_alias(text: &str) -> &str {
     }
 }
 
+/// Options of `larp_game::settings::PRESETS` the file does not name start
+/// at their preset (a file written before they were added has no line for
+/// them).
+fn preset_unnamed(opts: &mut [Opt], named: &[&str]) {
+    for o in opts.iter_mut().filter(|o| !named.contains(&o.def.key)) {
+        if let Some(pick) = larp_game::settings::preset(o.def.key).and_then(|v| parse(o.def, v)) {
+            o.wanted = pick;
+        }
+    }
+}
+
 /// The choice of `s` whose text is `value` (any case) or whose number it
 /// is; `Some(None)` for `default`, `None` if it is neither.
 fn parse(s: &Setting, value: &str) -> Option<Pick> {
@@ -564,11 +575,13 @@ pub fn load(path: PathBuf) {
             path.display()
         );
     }
+    let mut named: Vec<&str> = Vec::new();
     for e in file.entries() {
         // Read by `larp run` before the title starts.
         if LAYER_KEYS.contains(&e.key) {
             continue;
         }
+        named.push(e.key);
         let Some(o) = opts.iter_mut().find(|o| o.def.key == e.key) else {
             tracing::warn!(
                 "settings: {} line {}: unknown key `{}`, ignored",
@@ -590,6 +603,7 @@ pub fn load(path: PathBuf) {
             ),
         }
     }
+    preset_unnamed(&mut opts, &named);
     for o in &mut opts {
         o.running = o.wanted;
         if o.def.target != Target::Language || o.written().is_some() {
@@ -1051,8 +1065,38 @@ mod tests {
     use larp_game::settings::{BLOCK_SIZE, SETTINGS, Setting, Target, size_of};
 
     use super::{
-        Opt, Pick, State, applying, env, file, get, legacy_ui_size, menu, parse, put, state,
+        Opt, Pick, State, applying, env, file, get, legacy_ui_size, menu, parse, preset_unnamed, put, state,
     };
+
+    fn opts() -> Vec<Opt> {
+        SETTINGS
+            .iter()
+            .map(|def| Opt { def, wanted: None, running: None, queued: None, title: None, env: None })
+            .collect()
+    }
+
+    #[test]
+    fn a_preset_option_the_file_lacks_starts_low_and_a_named_one_keeps_the_file() {
+        let mut o = opts();
+        preset_unnamed(&mut o, &["ambient_map_quality"]);
+        let pick = |o: &[Opt], key: &str| o.iter().find(|o| o.def.key == key).unwrap().wanted;
+        // Named in the file (as `default` here): left as the file has it.
+        assert_eq!(pick(&o, "ambient_map_quality"), None);
+        for key in ["hair_strand_quality", "particle_profile", "terrain_virtual_texture_quality", "volumetrics_scattering_quality"] {
+            assert_eq!(pick(&o, key), Some(0), "{key} starts at low");
+        }
+        // Options without a preset stay at the title's own.
+        assert_eq!(pick(&o, "directional_shadow_quality"), None);
+    }
+
+    #[test]
+    fn the_default_file_writes_the_presets() {
+        let text = file::default_text();
+        for &(key, value) in larp_game::settings::PRESETS {
+            assert!(text.contains(&format!("\n{key} = {value}\n")), "{key}");
+        }
+        assert!(text.contains("\ndirectional_shadow_quality = default\n"));
+    }
 
     #[test]
     fn output_size_parses_exact_and_shorthand_presets() {

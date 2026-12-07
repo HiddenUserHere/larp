@@ -183,7 +183,8 @@ fn localize_start_reason(why: &str) -> &str {
 }
 
 /// The file as it is written when there is none: every option at its
-/// default, which leaves the title's own values.
+/// default, which leaves the title's own values, but those of
+/// [`larp_game::settings::PRESETS`], at their preset.
 pub(super) fn default_text() -> String {
     let mut out = String::from(
         "; The compatibility layer's settings for this title: the title's graphics settings, which the
@@ -193,7 +194,8 @@ pub(super) fn default_text() -> String {
 ; default this file changes nothing. The menu over the game (F10) shows the same options and writes
 ; each change here at once, keeping these comments. An environment variable that sets the same thing
 ; (each option's comment names it) wins over this file. Unknown keys and values not listed are
-; reported in the log and ignored.
+; reported in the log and ignored. A few options start at a value of the layer's (`low`) rather than
+; `default`; a key this file lacks starts there too.
 ",
     );
     for page in [Page::Picture, Page::Untested] {
@@ -214,7 +216,7 @@ pub(super) fn default_text() -> String {
                 tail.push_str(&format!(" {var} wins over it."));
             }
             out.push_str(&format!("; {tail}\n"));
-            out.push_str(&format!("{} = default\n", s.key));
+            out.push_str(&format!("{} = {}\n", s.key, larp_game::settings::preset(s.key).unwrap_or("default")));
         }
     }
     // The layer's own keys (`super::LAYER_KEYS`), not in the menu.
